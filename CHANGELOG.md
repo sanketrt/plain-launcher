@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## 1.2.0 - 2026-12-31
 - New Appearance page with a live preview
 - 7 clock styles: digital, bold, stacked, words, analogue, dots and day progress, with size, seconds, 12 or 24-hour and 5 date formats
 - 10 colour palettes, including one that matches your wallpaper, plus your own text, accent and background colours
