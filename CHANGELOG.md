@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## 1.3.0 - 2027-01-01
 - Choose the app for each of the 16 home slots on one page
 - Hide the home screen while the app list is open, so its text no longer shows through
 
