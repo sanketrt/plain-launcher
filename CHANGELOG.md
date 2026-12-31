@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## 1.0.2 - 2026-12-31
 - Remove double tap to lock, so the app no longer asks for an accessibility service
 
 ## 1.0.1 - 2026-12-31
