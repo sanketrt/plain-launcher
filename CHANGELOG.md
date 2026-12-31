@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- New Appearance page with a live preview
+- 7 clock styles: digital, bold, stacked, words, analogue, dots and day progress, with size, seconds, 12 or 24-hour and 5 date formats
+- 10 colour palettes, including one that matches your wallpaper, plus your own text, accent and background colours
+- More fonts, your own font file, a separate clock font, weight, letter spacing and letter case
+- Text effects: soft shadow, glow, outline and gradient
+- Choose how the app list opens
 
 ## 1.1.0 - 2026-12-31
 - Add up to 8 more apps on the right side of the home screen

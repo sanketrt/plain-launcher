@@ -9,8 +9,9 @@ api="$sdk/platforms/android-36/android.jar"
 out=build
 rm -rf "$out"
 mkdir -p "$out"/{classes,test,dex}
-javac -J-Xmx256m --release 17 -d "$out/test" src/com/sanketrt/plain/{Match,Tally,Art}.java test/PlainTest.java
+javac -J-Xmx256m --release 17 -d "$out/test" src/com/sanketrt/plain/{Match,Tally,Art,Palette,ClockText}.java test/*.java
 java -Xmx128m -cp "$out/test" com.sanketrt.plain.PlainTest
+java -Xmx128m -cp "$out/test" com.sanketrt.plain.ClockTextTest
 "$tools/aapt2" compile --dir res -o "$out/res.zip"
 IFS=. read -r major minor patch < VERSION
 "$tools/aapt2" link --version-code $((major*10000+minor*100+patch)) --version-name "$major.$minor.$patch" -o "$out/unsigned.apk" -I "$api" --manifest AndroidManifest.xml --min-sdk-version 31 --target-sdk-version 35 "$out/res.zip"

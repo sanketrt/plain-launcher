@@ -29,6 +29,7 @@ final class ClockStyles {
         int fg, accent, dim;
         Typeface face;
         float spacing;
+        int gravity = Gravity.CENTER;
         Consumer<TextView> effect;
     }
 
@@ -50,7 +51,7 @@ final class ClockStyles {
             this.s = s;
             style = s.style >= 0 && s.style < NAMES.length ? s.style : 0;
             setOrientation(VERTICAL);
-            setGravity(Gravity.CENTER);
+            setGravity(s.gravity);
             setFocusable(false);
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
             float px = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, s.textSp, getResources().getDisplayMetrics());
@@ -91,7 +92,7 @@ final class ClockStyles {
             v.setIncludeFontPadding(false);
             v.setLetterSpacing(s.spacing);
             v.setFontFeatureSettings("tnum");
-            v.setGravity(Gravity.CENTER);
+            v.setGravity(s.gravity);
             if (s.effect != null) s.effect.accept(v);
             v.setClickable(false);
             v.setLongClickable(false);
@@ -108,7 +109,7 @@ final class ClockStyles {
             int h = now.getHour(), m = now.getMinute(), sec = now.getSecond();
             boolean use24 = s.hours == 2 || s.hours == 0 && DateFormat.is24HourFormat(getContext());
             String plain = ClockText.time(h, m, sec, use24, seconds());
-            setContentDescription(plain);
+            setContentDescription(ClockText.time(h, m, sec, use24, false));
             if (style == 2) {
                 String[] parts = ClockText.stacked(h, m, use24);
                 text.setText(parts[0]);

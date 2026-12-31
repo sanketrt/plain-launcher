@@ -37,6 +37,8 @@ The key is in `~/.config/plain-launcher`, outside this repo. Back it up: updates
 | `Apps`, `Match` | App list and search ranking |
 | `Prefs` | Saved settings |
 | `WallpaperActivity`, `Art` | Wallpaper picker and built-in designs |
+| `ClockStyles`, `ClockText` | Clock styles and date formats |
+| `Palette`, `Effects` | Colours, text effects and motion |
 | `Usage`, `Tally` | Screen time |
 | `Ui`, `SwipeLayout` | Styling and gestures |
 

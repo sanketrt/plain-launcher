@@ -25,6 +25,13 @@ final class Prefs {
 
     private static String side(int side) { return side == 0 ? "home" : "home2"; }
 
+    void reset(String... keys) {
+        SharedPreferences.Editor e = sp.edit();
+        for (String k : keys) e.remove(k);
+        e.apply();
+        rev++;
+    }
+
     List<String> home(int side) {
         String s = str(side(side));
         return s.isEmpty() ? new ArrayList<>() : new ArrayList<>(Arrays.asList(s.split("\n")));

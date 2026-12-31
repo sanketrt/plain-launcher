@@ -34,7 +34,6 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ListView;
-import android.widget.TextClock;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.util.ArrayList;
@@ -51,7 +50,7 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
     private FrameLayout root;
     private SwipeLayout home;
     private LinearLayout homeApps, drawer, pause;
-    private TextView info, note, hint;
+    private TextView date, info, note, hint;
     private EditText search;
     private ListView list;
     private List<Apps.App> shown = List.of();
@@ -94,7 +93,10 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
 
     @Override protected void onStart() {
         super.onStart();
-        registerReceiver(clock, new IntentFilter(Intent.ACTION_TIME_TICK));
+        IntentFilter f = new IntentFilter(Intent.ACTION_TIME_TICK);
+        f.addAction(Intent.ACTION_TIME_CHANGED);
+        f.addAction(Intent.ACTION_TIMEZONE_CHANGED);
+        registerReceiver(clock, f);
     }
 
     @Override protected void onStop() {
@@ -180,18 +182,15 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
         col.setPadding(s.dp(28), s.dp(40), s.dp(28), s.dp(28));
         col.setGravity(s.align());
         if (p.on("clock", true)) {
-            TextClock t = s.style(new TextClock(this), 60, s.fg);
-            t.setFormat12Hour("h:mm");
-            t.setFormat24Hour("HH:mm");
-            t.setIncludeFontPadding(false);
+            View t = s.clock();
             t.setOnClickListener(v -> open(new Intent(AlarmClock.ACTION_SHOW_ALARMS)));
             t.setOnLongClickListener(v -> { focusMenu(); return true; });
             col.addView(t, wrap());
         }
+        date = null;
         if (p.on("date", true)) {
-            TextClock d = s.style(new TextClock(this), 18, s.fg);
-            d.setFormat12Hour("EEEE, d MMMM");
-            d.setFormat24Hour("EEEE, d MMMM");
+            TextView d = date = s.decorate(s.text(s.date(), 18, s.fg));
+            d.setGravity(s.align());
             d.setPadding(0, s.dp(6), 0, s.dp(6));
             d.setOnClickListener(v -> open(new Intent(Intent.ACTION_VIEW, CalendarContract.CONTENT_URI.buildUpon().appendPath("time").appendPath(String.valueOf(System.currentTimeMillis())).build())));
             col.addView(d, wrap());
@@ -231,7 +230,7 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
             for (String key : p.home(side)) {
                 String label = Apps.label(p, key);
                 if (label.isEmpty() || !Apps.all.isEmpty() && Apps.find(key) == null) continue;
-                TextView t = s.line(label, two ? 22 : 26, s.fg);
+                TextView t = s.decorate(s.line(s.cased(label), two ? 22 : 26, s.fg));
                 t.setPadding(0, s.dp(9), 0, s.dp(9));
                 t.setOnClickListener(v -> launch(key));
                 t.setOnLongClickListener(v -> { appMenu(key, true); return true; });
@@ -243,6 +242,7 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
 
     private void refresh() {
         showInfo();
+        if (date != null && !s.date().contentEquals(date.getText())) date.setText(s.date());
         String n = p.note();
         note.setText(n.isEmpty() ? "What matters today?" : n);
         note.setTextColor(n.isEmpty() ? s.dim : s.fg);
@@ -264,7 +264,7 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
 
     private LinearLayout buildDrawer() {
         LinearLayout col = column();
-        col.setBackgroundColor(s.wallpaper ? 0xE6000000 : s.bg);
+        col.setBackgroundColor(s.wallpaper ? s.bg & 0xFFFFFF | 0xE6000000 : s.bg);
         col.setClickable(true);
         search = s.style(new EditText(this), 26, s.fg);
         search.setBackground(null);
@@ -320,7 +320,7 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
             if (i >= shown.size()) t.setText("Search the web for “" + query() + "”");
             else {
                 Apps.App a = shown.get(i);
-                t.setText(a.label);
+                t.setText(s.cased(a.label));
                 if (p.focusLeft() > 0 && p.has("distracting", a.key)) t.setTextColor(s.dim);
             }
             return t;
@@ -372,9 +372,7 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
         }
         filter(false);
         drawer.setVisibility(View.VISIBLE);
-        drawer.setAlpha(0);
-        drawer.setTranslationY(s.dp(40));
-        drawer.animate().alpha(1).translationY(0).setDuration(120).start();
+        Effects.open(drawer, p.num("motion", 0));
         if (p.on("keyboard", true)) keyboard(true);
     }
 
@@ -399,12 +397,16 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
     @Override public void hold() {
         home.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         String focus = p.focusLeft() > 0 ? "Focus session" : "Start focus session";
-        s.dialog("Plain").setItems(new String[]{"Add app to home", "Add app to right side", "Wallpaper", focus, "Settings"}, (d, i) -> {
+        s.dialog("Plain").setItems(new String[]{"Add app to home", "Add app to right side", "Wallpaper", "Appearance", focus, "Settings"}, (d, i) -> {
             if (i < 2) addToHome(i);
             else if (i == 2) startActivity(new Intent(this, WallpaperActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            else if (i == 3) focusMenu();
-            else startActivity(new Intent(this, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            else if (i == 4) focusMenu();
+            else settings(i == 3 ? "look" : null);
         }).show();
+    }
+
+    private void settings(String page) {
+        startActivity(new Intent(this, SettingsActivity.class).putExtra("open", page).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
     }
 
     private void addToHome(int side) {
@@ -441,7 +443,7 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
         }
         if (p.sp.getStringSet("distracting", java.util.Set.of()).isEmpty()) {
             s.dialog("No distracting apps yet").setMessage("Choose which apps a focus session should block.")
-                .setPositiveButton("Choose", (d, w) -> startActivity(new Intent(this, SettingsActivity.class).putExtra("open", "distracting"))).setNegativeButton("Cancel", null).show();
+                .setPositiveButton("Choose", (d, w) -> settings("distracting")).setNegativeButton("Cancel", null).show();
             return;
         }
         int[] mins = {25, 50, 90};

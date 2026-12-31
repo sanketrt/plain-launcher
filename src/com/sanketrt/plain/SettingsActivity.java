@@ -1,18 +1,29 @@
 package com.sanketrt.plain;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.role.RoleManager;
 import android.content.Intent;
 import android.graphics.Insets;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.widget.GridLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -22,10 +33,12 @@ public class SettingsActivity extends Activity {
     private LinearLayout col;
     private int scroll;
     private ScrollView view;
+    private boolean look;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         p = new Prefs(this);
+        look = b != null ? b.getBoolean("look") : "look".equals(getIntent().getStringExtra("open"));
         String open = b == null ? getIntent().getStringExtra("open") : null;
         new Thread(() -> {
             if (Apps.all.isEmpty()) Apps.load(getApplicationContext());
@@ -47,20 +60,30 @@ public class SettingsActivity extends Activity {
         s = new Ui(this, p);
         s.bars(this);
         view = new ScrollView(this);
-        view.setBackgroundColor(s.bg);
         view.setVerticalScrollBarEnabled(false);
         view.setClipToPadding(false);
         col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(s.dp(28), s.dp(24), s.dp(28), s.dp(40));
         view.addView(col);
-        view.setOnApplyWindowInsetsListener((v, w) -> {
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setBackgroundColor(s.bg);
+        page.setOnApplyWindowInsetsListener((v, w) -> {
             Insets i = w.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-            v.setPadding(i.left, i.top, i.right, i.bottom);
+            v.setPadding(i.left, i.top, i.right, 0);
+            col.setPadding(s.dp(28), s.dp(24), s.dp(28), i.bottom + s.dp(40));
             return WindowInsets.CONSUMED;
         });
-        rows();
-        setContentView(view);
+        if (look) {
+            page.addView(sample());
+            View rule = new View(this);
+            rule.setBackgroundColor(s.fg & 0xFFFFFF | 0x33000000);
+            page.addView(rule, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, s.dp(1)));
+            lookRows();
+        } else rows();
+        page.addView(view, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        setContentView(page);
         ScrollView now = view;
         now.post(() -> now.scrollTo(0, scroll));
     }
@@ -71,13 +94,8 @@ public class SettingsActivity extends Activity {
         if (!roles.isRoleHeld(RoleManager.ROLE_HOME)) row("Set as home app", "Off", () -> startActivity(new Intent(Settings.ACTION_HOME_SETTINGS)));
 
         head("Look");
-        pick("Theme", "theme", 0, Ui.THEMES);
+        row("Appearance", Palette.NAMES[p.num("palette", 0)], () -> turn(true));
         row("Wallpaper", "Choose", () -> startActivity(new Intent(this, WallpaperActivity.class)));
-        if (s.wallpaper) pick("Darken wallpaper", "scrim", 1, "Off", "Light", "Medium", "Strong");
-        pick("Font", "font", 0, Ui.FONTS);
-        pick("Text size", "size", 1, Ui.SIZES);
-        pick("Alignment", "align", 0, "Left", "Centre", "Right");
-        pick("App position", "place", 1, "Top", "Middle", "Bottom");
 
         head("Home screen");
         flip("Clock", "clock", true);
@@ -116,6 +134,162 @@ public class SettingsActivity extends Activity {
         col.addView(version);
     }
 
+    private void lookRows() {
+        head("Colour");
+        pick("Theme", "theme", 0, Ui.THEMES);
+        pick("Palette", "palette", 0, Palette.NAMES);
+        colour("Text colour", "cText");
+        colour("Accent colour", "cAccent");
+        if (!s.wallpaper) colour("Background colour", "cBg");
+        if (s.wallpaper) pick("Darken wallpaper", "scrim", 1, "Off", "Light", "Medium", "Strong");
+
+        head("Clock and date");
+        pick("Clock style", "clockStyle", 0, ClockStyles.NAMES);
+        pick("Clock size", "clockSize", 1, Ui.CLOCK_SIZES);
+        font("Clock font", "clockFont", -1);
+        flip("Seconds", "seconds", false);
+        pick("Hours", "hours", 0, "Follow system", "12-hour", "24-hour");
+        pick("Date", "dateFormat", 0, ClockText.DATES);
+
+        head("Text");
+        font("Font", "font", 0);
+        row("Your own font", Ui.ownFont(this).exists() ? "Replace" : "Add", () -> {
+            try {
+                startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 1);
+            } catch (RuntimeException e) {
+                toast("No app can pick files");
+            }
+        });
+        pick("Weight", "weight", 0, Ui.WEIGHTS);
+        pick("Text size", "size", 1, Ui.SIZES);
+        pick("Letter spacing", "spacing", 1, Ui.SPACINGS);
+        pick("Letter case", "case", 0, Ui.CASES);
+
+        head("Effects");
+        pick("Text effect", "effect", 0, Effects.TEXT);
+        pick("App list opens with", "motion", 0, Effects.MOTION);
+
+        head("Layout");
+        pick("Alignment", "align", 0, "Left", "Centre", "Right");
+        pick("App position", "place", 1, "Top", "Middle", "Bottom");
+
+        head("Start over");
+        row("Reset appearance", "", () -> s.dialog("Reset appearance?").setMessage("Colours, fonts, clock and effects go back to how they started. Your apps stay as they are.")
+            .setPositiveButton("Reset", (d, w) -> { p.reset(Ui.LOOK); draw(); }).setNegativeButton("Cancel", null).show());
+    }
+
+    private View sample() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(s.align());
+        box.setPadding(s.dp(28), s.dp(20), s.dp(28), s.dp(16));
+        box.setBackgroundColor(s.wallpaper ? 0xFF2B3440 : s.bg);
+        if (p.on("clock", true)) box.addView(s.clock(), wrap());
+        if (p.on("date", true)) box.addView(s.decorate(s.line(s.date(), 18, s.fg)), wrap());
+        TextView app = s.decorate(s.line(s.cased("Messages"), 26, s.fg));
+        app.setPadding(0, s.dp(10), 0, 0);
+        box.addView(app, wrap());
+        return box;
+    }
+
+    private LinearLayout.LayoutParams wrap() {
+        return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+
+    private void turn(boolean on) {
+        look = on;
+        scroll = 0;
+        view = null;
+        draw();
+    }
+
+    @Override protected void onSaveInstanceState(Bundle b) {
+        super.onSaveInstanceState(b);
+        b.putBoolean("look", look);
+    }
+
+    @Override public void onBackPressed() {
+        if (look) turn(false); else super.onBackPressed();
+    }
+
+    private void font(String title, String key, int def) {
+        List<String> names = new ArrayList<>(List.of(Ui.FONTS));
+        List<Integer> ids = new ArrayList<>();
+        for (int i = 0; i < Ui.FONTS.length; i++) ids.add(i);
+        if (def < 0) {
+            names.add(0, "Same as text");
+            ids.add(0, -1);
+        }
+        if (Ui.ownFont(this).exists()) {
+            names.add("Your own");
+            ids.add(Ui.OWN);
+        }
+        int at = Math.max(0, ids.indexOf(p.num(key, def)));
+        row(title, names.get(at), () -> s.dialog(title).setSingleChoiceItems(names.toArray(new String[0]), at, (d, i) -> { p.put(key, ids.get(i)); d.dismiss(); draw(); }).show());
+    }
+
+    private void colour(String title, String key) {
+        int now = p.num(key, 0);
+        row(title, now == 0 ? "From palette" : Palette.hex(now), () -> {
+            GridLayout grid = new GridLayout(this);
+            grid.setColumnCount(6);
+            grid.setPadding(s.dp(16), s.dp(12), s.dp(16), 0);
+            AlertDialog d = s.dialog(title).setView(grid)
+                .setPositiveButton("From palette", (x, w) -> { p.put(key, 0); draw(); })
+                .setNeutralButton("Enter code", (x, w) -> s.ask(title, now == 0 ? "" : Palette.hex(now), "#FFB000", t -> {
+                    int c = Palette.parse(t);
+                    if (c == 0) toast("Use a code like #FFB000");
+                    else { p.put(key, c); draw(); }
+                })).setNegativeButton("Cancel", null).create();
+            for (int c : Palette.SWATCHES) {
+                GradientDrawable dot = new GradientDrawable();
+                dot.setShape(GradientDrawable.OVAL);
+                dot.setColor(c);
+                dot.setStroke(s.dp(c == now ? 3 : 1), c == now ? s.accent : 0xFF808080);
+                View v = new View(this);
+                v.setBackground(new InsetDrawable(dot, s.dp(5)));
+                v.setContentDescription(Palette.hex(c));
+                v.setOnClickListener(x -> { p.put(key, c); d.dismiss(); draw(); });
+                GridLayout.LayoutParams at = new GridLayout.LayoutParams(GridLayout.spec(GridLayout.UNDEFINED), GridLayout.spec(GridLayout.UNDEFINED, 1f));
+                at.width = 0;
+                at.height = s.dp(48);
+                grid.addView(v, at);
+            }
+            d.show();
+        });
+    }
+
+    @Override protected void onActivityResult(int code, int result, Intent data) {
+        super.onActivityResult(code, result, data);
+        if (result != RESULT_OK || data == null || data.getData() == null) return;
+        File tmp = new File(getFilesDir(), "font.new");
+        new Thread(() -> {
+            boolean ok = false;
+            try (InputStream in = getContentResolver().openInputStream(data.getData()); OutputStream out = new FileOutputStream(tmp)) {
+                byte[] buf = new byte[65536];
+                int n, total = 0;
+                while ((n = in.read(buf)) > 0 && (total += n) <= 20 << 20) out.write(buf, 0, n);
+                ok = n <= 0;
+            } catch (IOException | RuntimeException e) {
+                ok = false;
+            }
+            try {
+                ok = ok && new Typeface.Builder(tmp).build() != null && tmp.renameTo(Ui.ownFont(this));
+            } catch (RuntimeException e) {
+                ok = false;
+            }
+            tmp.delete();
+            boolean done = ok;
+            if (done) p.put("font", Ui.OWN);
+            runOnUiThread(() -> {
+                toast(done ? "Font added" : "That isn't a font Plain can use. Pick a .ttf or .otf file.");
+                if (!isDestroyed()) draw();
+            });
+        }).start();
+    }
+
+    private void toast(String m) { Toast.makeText(this, m, Toast.LENGTH_LONG).show(); }
+
     private String version() {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
@@ -131,7 +305,7 @@ public class SettingsActivity extends Activity {
     }
 
     private void head(String t) {
-        TextView v = s.text(t, 14, s.dim);
+        TextView v = s.text(t, 14, s.accent);
         v.setPadding(0, s.dp(32), 0, s.dp(6));
         v.setAccessibilityHeading(true);
         col.addView(v);

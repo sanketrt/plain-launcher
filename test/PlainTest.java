@@ -41,6 +41,17 @@ public class PlainTest {
             }
             if (sum / px.length > 120) { bad++; System.out.println("FAIL too bright for white text: " + Art.NAMES[i]); }
         }
+        eq(Palette.NAMES.length - 1, Palette.LIGHT.length, "light palettes");
+        eq(Palette.NAMES.length - 1, Palette.DARK.length, "dark palettes");
+        for (int[][] set : new int[][][]{Palette.LIGHT, Palette.DARK}) for (int i = 0; i < set.length; i++) {
+            int[] c = set[i];
+            if (Palette.contrast(c[1], c[0]) < 7 || Palette.contrast(c[2], c[0]) < 4.5 || Palette.contrast(Palette.dim(c[1], c[0]), c[0]) < 4.5) { bad++; System.out.println("FAIL contrast in " + Palette.NAMES[i]); }
+            eq(set == Palette.LIGHT, Palette.light(c[0]), "lightness of " + Palette.NAMES[i]);
+        }
+        eq(0xFF111111, Palette.readable(0xFFFFFFFF, 0xFFFAFAFA, 2.5), "white text on white");
+        eq(0xFFFFB000, Palette.parse("#ffb000"), "hex");
+        eq(0xFFAABBCC, Palette.parse("abc"), "short hex");
+        eq(0, Palette.parse("orange"), "not a colour");
         System.out.println(bad == 0 ? "all tests passed" : bad + " failed");
         System.exit(bad == 0 ? 0 : 1);
     }
