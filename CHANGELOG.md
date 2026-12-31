@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## 1.1.0 - 2026-12-31
 - Add up to 8 more apps on the right side of the home screen
 - Add a wallpaper picker with 12 minimalist designs, or use your own photo
 - Darken the wallpaper to keep text readable
