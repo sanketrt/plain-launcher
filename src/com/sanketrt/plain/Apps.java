@@ -39,7 +39,8 @@ final class Apps {
         }
         Collator col = Collator.getInstance();
         out.sort((x, y) -> col.compare(x.label, y.label));
-        List<String> home = p.home();
+        List<String> home = p.home(0);
+        home.addAll(p.home(1));
         for (App a : out) if (home.contains(a.key)) p.sp.edit().putString("lbl_" + a.key, a.label).apply();
         return all = out;
     }

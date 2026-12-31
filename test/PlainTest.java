@@ -32,6 +32,15 @@ public class PlainTest {
         eq(3000L, t.ms.get("b"), "tally b");
         eq(8000L, t.total("home"), "total");
         eq("1h 5m", Tally.text(65 * 60000L), "time text");
+        for (int i = 0; i < Art.NAMES.length; i++) {
+            double sum = 0;
+            int[] px = Art.render(i, 90, 200);
+            for (int c : px) {
+                if (c >>> 24 != 255) { bad++; System.out.println("FAIL see-through pixel in " + Art.NAMES[i]); break; }
+                sum += .299 * (c >> 16 & 255) + .587 * (c >> 8 & 255) + .114 * (c & 255);
+            }
+            if (sum / px.length > 120) { bad++; System.out.println("FAIL too bright for white text: " + Art.NAMES[i]); }
+        }
         System.out.println(bad == 0 ? "all tests passed" : bad + " failed");
         System.exit(bad == 0 ? 0 : 1);
     }

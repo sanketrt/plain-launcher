@@ -9,7 +9,7 @@ api="$sdk/platforms/android-36/android.jar"
 out=build
 rm -rf "$out"
 mkdir -p "$out"/{classes,test,dex}
-javac -J-Xmx256m --release 17 -d "$out/test" src/com/sanketrt/plain/{Match,Tally}.java test/PlainTest.java
+javac -J-Xmx256m --release 17 -d "$out/test" src/com/sanketrt/plain/{Match,Tally,Art}.java test/PlainTest.java
 java -Xmx128m -cp "$out/test" com.sanketrt.plain.PlainTest
 "$tools/aapt2" compile --dir res -o "$out/res.zip"
 IFS=. read -r major minor patch < VERSION

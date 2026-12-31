@@ -32,5 +32,6 @@ The key is in `~/.config/plain-launcher`, outside this repo. Back it up: updates
 | `SettingsActivity` | Settings |
 | `Apps`, `Match` | App list and search ranking |
 | `Prefs` | Saved settings |
+| `WallpaperActivity`, `Art` | Wallpaper picker and built-in designs |
 | `Usage`, `Tally` | Screen time |
 | `Ui`, `SwipeLayout` | Styling and gestures |

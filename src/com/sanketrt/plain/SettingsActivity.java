@@ -72,6 +72,8 @@ public class SettingsActivity extends Activity {
 
         head("Look");
         pick("Theme", "theme", 0, Ui.THEMES);
+        row("Wallpaper", "Choose", () -> startActivity(new Intent(this, WallpaperActivity.class)));
+        if (s.wallpaper) pick("Darken wallpaper", "scrim", 1, "Off", "Light", "Medium", "Strong");
         pick("Font", "font", 0, Ui.FONTS);
         pick("Text size", "size", 1, Ui.SIZES);
         pick("Alignment", "align", 0, "Left", "Centre", "Right");

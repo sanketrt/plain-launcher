@@ -23,11 +23,13 @@ final class Prefs {
     void put(String k, boolean v) { sp.edit().putBoolean(k, v).apply(); rev++; }
     void put(String k, String v) { sp.edit().putString(k, v).apply(); rev++; }
 
-    List<String> home() {
-        String s = str("home");
+    private static String side(int side) { return side == 0 ? "home" : "home2"; }
+
+    List<String> home(int side) {
+        String s = str(side(side));
         return s.isEmpty() ? new ArrayList<>() : new ArrayList<>(Arrays.asList(s.split("\n")));
     }
-    void home(List<String> keys) { put("home", String.join("\n", keys)); }
+    void home(int side, List<String> keys) { put(side(side), String.join("\n", keys)); }
 
     boolean has(String set, String key) { return sp.getStringSet(set, Set.of()).contains(key); }
     void mark(String set, String key, boolean in) {

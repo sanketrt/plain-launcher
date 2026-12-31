@@ -125,7 +125,7 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
             Apps.load(getApplicationContext());
             ui.post(() -> {
                 if (!p.sp.contains("home") && !Apps.all.isEmpty()) {
-                    p.home(Apps.defaults(this));
+                    p.home(0, Apps.defaults(this));
                     rev = Prefs.rev;
                 }
                 fillHome();
@@ -149,7 +149,7 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
         if (p.on("status", true)) getWindow().getInsetsController().show(WindowInsets.Type.statusBars());
         else getWindow().getInsetsController().hide(WindowInsets.Type.statusBars());
         root = new FrameLayout(this);
-        root.setBackgroundColor(s.wallpaper ? 0x33000000 : s.bg);
+        root.setBackgroundColor(s.wallpaper ? new int[]{0, 0x33000000, 0x66000000, 0x99000000}[p.num("scrim", 1)] : s.bg);
         home = new SwipeLayout(this, this);
         home.addView(buildHome());
         drawer = buildDrawer();
@@ -207,9 +207,8 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
         note.setVisibility(p.on("notes", true) ? View.VISIBLE : View.GONE);
         note.setOnClickListener(v -> s.ask("What matters today?", p.note(), "One thing", x -> { p.note(x); refresh(); }));
         col.addView(note, wrap());
-        homeApps = column();
-        int[] vertical = {Gravity.TOP, Gravity.CENTER_VERTICAL, Gravity.BOTTOM};
-        homeApps.setGravity(s.align() | vertical[p.num("place", 1)]);
+        homeApps = new LinearLayout(this);
+        homeApps.setBaselineAligned(false);
         col.addView(homeApps, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         hint = s.text("Swipe up for apps. Hold for options.", 14, s.dim);
         hint.setVisibility(p.on("learned", false) ? View.GONE : View.VISIBLE);
@@ -223,14 +222,22 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
 
     private void fillHome() {
         homeApps.removeAllViews();
-        for (String key : p.home()) {
-            String label = Apps.label(p, key);
-            if (label.isEmpty() || !Apps.all.isEmpty() && Apps.find(key) == null) continue;
-            TextView t = s.line(label, 26, s.fg);
-            t.setPadding(0, s.dp(9), 0, s.dp(9));
-            t.setOnClickListener(v -> launch(key));
-            t.setOnLongClickListener(v -> { appMenu(key, true); return true; });
-            homeApps.addView(t, wrap());
+        int vertical = new int[]{Gravity.TOP, Gravity.CENTER_VERTICAL, Gravity.BOTTOM}[p.num("place", 1)];
+        boolean two = !p.home(1).isEmpty();
+        for (int side = 0; side < (two ? 2 : 1); side++) {
+            LinearLayout col = column();
+            col.setGravity(vertical | (!two ? s.align() : side == 0 ? Gravity.START : Gravity.END));
+            if (two) col.setPadding(side == 0 ? 0 : s.dp(8), 0, side == 0 ? s.dp(8) : 0, 0);
+            for (String key : p.home(side)) {
+                String label = Apps.label(p, key);
+                if (label.isEmpty() || !Apps.all.isEmpty() && Apps.find(key) == null) continue;
+                TextView t = s.line(label, two ? 22 : 26, s.fg);
+                t.setPadding(0, s.dp(9), 0, s.dp(9));
+                t.setOnClickListener(v -> launch(key));
+                t.setOnLongClickListener(v -> { appMenu(key, true); return true; });
+                col.addView(t, wrap());
+            }
+            homeApps.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
         }
     }
 
@@ -392,33 +399,36 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
     @Override public void hold() {
         home.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         String focus = p.focusLeft() > 0 ? "Focus session" : "Start focus session";
-        s.dialog("Plain").setItems(new String[]{"Add app to home", focus, "Settings"}, (d, i) -> {
-            if (i == 0) addToHome();
-            else if (i == 1) focusMenu();
+        s.dialog("Plain").setItems(new String[]{"Add app to home", "Add app to right side", "Wallpaper", focus, "Settings"}, (d, i) -> {
+            if (i < 2) addToHome(i);
+            else if (i == 2) startActivity(new Intent(this, WallpaperActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            else if (i == 3) focusMenu();
             else startActivity(new Intent(this, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         }).show();
     }
 
-    private void addToHome() {
-        List<String> on = p.home();
+    private void addToHome(int side) {
+        List<String> on = p.home(0);
+        on.addAll(p.home(1));
         List<Apps.App> free = new ArrayList<>();
         for (Apps.App a : Apps.all) if (!on.contains(a.key) && !p.has("hidden", a.key)) free.add(a);
-        s.dialog("Add app to home").setItems(free.stream().map(a -> a.label).toArray(String[]::new), (d, i) -> addHome(free.get(i).key)).show();
+        s.dialog(side == 0 ? "Add app to home" : "Add app to right side").setItems(free.stream().map(a -> a.label).toArray(String[]::new), (d, i) -> addHome(side, free.get(i).key)).show();
     }
 
-    private void addHome(String key) {
-        List<String> keys = p.home();
+    private void addHome(int side, String key) {
+        List<String> keys = p.home(side);
         if (keys.size() >= Prefs.MAX_HOME) {
-            toast("Home holds " + Prefs.MAX_HOME + " apps. Remove one first.");
+            toast("Each side holds " + Prefs.MAX_HOME + " apps. Remove one first.");
             return;
         }
+        List<String> other = p.home(1 - side);
+        if (other.remove(key)) p.home(1 - side, other);
         keys.add(key);
-        saveHome(keys);
-        toast("Added to home");
+        saveHome(side, keys);
     }
 
-    private void saveHome(List<String> keys) {
-        p.home(keys);
+    private void saveHome(int side, List<String> keys) {
+        p.home(side, keys);
         rev = Prefs.rev;
         reload();
     }
@@ -441,19 +451,29 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
     private void appMenu(String key, boolean onHome) {
         List<String> names = new ArrayList<>();
         List<Runnable> acts = new ArrayList<>();
-        List<String> keys = p.home();
+        int side = p.home(1).contains(key) ? 1 : 0;
+        List<String> keys = p.home(side);
         int at = keys.indexOf(key);
-        if (onHome && at > 0) { names.add("Move up"); acts.add(() -> { java.util.Collections.swap(keys, at, at - 1); saveHome(keys); }); }
-        if (onHome && at >= 0 && at < keys.size() - 1) { names.add("Move down"); acts.add(() -> { java.util.Collections.swap(keys, at, at + 1); saveHome(keys); }); }
-        if (at >= 0) { names.add("Remove from home"); acts.add(() -> { keys.remove(key); saveHome(keys); }); }
-        else { names.add("Add to home"); acts.add(() -> addHome(key)); }
+        if (onHome && at > 0) { names.add("Move up"); acts.add(() -> { java.util.Collections.swap(keys, at, at - 1); saveHome(side, keys); }); }
+        if (onHome && at >= 0 && at < keys.size() - 1) { names.add("Move down"); acts.add(() -> { java.util.Collections.swap(keys, at, at + 1); saveHome(side, keys); }); }
+        if (at >= 0) {
+            names.add(side == 0 ? "Move to right side" : "Move to left side");
+            acts.add(() -> addHome(1 - side, key));
+            names.add("Remove from home");
+            acts.add(() -> { keys.remove(key); saveHome(side, keys); });
+        } else {
+            names.add("Add to home");
+            acts.add(() -> addHome(0, key));
+            names.add("Add to right side");
+            acts.add(() -> addHome(1, key));
+        }
         boolean bad = p.has("distracting", key);
         names.add(bad ? "Not distracting" : "Mark as distracting");
         acts.add(() -> { p.mark("distracting", key, !bad); rev = Prefs.rev; filter(false); });
         names.add("Rename");
         acts.add(() -> s.ask("Rename", Apps.label(p, key), "Leave empty for the original name", x -> { p.put("name_" + key, x); rev = Prefs.rev; reload(); }));
         names.add("Hide");
-        acts.add(() -> { p.mark("hidden", key, true); keys.remove(key); saveHome(keys); toast("Hidden. Bring it back in Settings."); });
+        acts.add(() -> { p.mark("hidden", key, true); keys.remove(key); saveHome(side, keys); toast("Hidden. Bring it back in Settings."); });
         names.add("App info");
         acts.add(() -> getSystemService(LauncherApps.class).startAppDetailsActivity(Apps.component(key), Apps.user(this, key), null, null));
         names.add("Uninstall");
