@@ -23,3 +23,4 @@ git tag -a "v$v" -m "Plain $v"
 mkdir -p releases
 cp build/plain.apk "releases/plain-$v.apk"
 echo "Released $v: $PWD/releases/plain-$v.apk"
+./publish.sh "$v"
