@@ -35,6 +35,7 @@ The key is in `~/.config/plain-launcher`, outside this repo. Back it up: updates
 | `HomeActivity` | Home screen, search, pause and focus |
 | `SettingsActivity` | Settings |
 | `Apps`, `Match` | App list and search ranking |
+| `Slots` | Which app sits in which home slot |
 | `Prefs` | Saved settings |
 | `WallpaperActivity`, `Art` | Wallpaper picker and built-in designs |
 | `ClockStyles`, `ClockText` | Clock styles and date formats |

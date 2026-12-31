@@ -9,7 +9,7 @@ api="$sdk/platforms/android-36/android.jar"
 out=build
 rm -rf "$out"
 mkdir -p "$out"/{classes,test,dex}
-javac -J-Xmx256m --release 17 -d "$out/test" src/com/sanketrt/plain/{Match,Tally,Art,Palette,ClockText}.java test/*.java
+javac -J-Xmx256m --release 17 -d "$out/test" src/com/sanketrt/plain/{Match,Tally,Art,Palette,ClockText,Slots}.java test/*.java
 java -Xmx128m -cp "$out/test" com.sanketrt.plain.PlainTest
 java -Xmx128m -cp "$out/test" com.sanketrt.plain.ClockTextTest
 "$tools/aapt2" compile --dir res -o "$out/res.zip"

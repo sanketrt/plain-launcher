@@ -33,12 +33,12 @@ public class SettingsActivity extends Activity {
     private LinearLayout col;
     private int scroll;
     private ScrollView view;
-    private boolean look;
+    private int page;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         p = new Prefs(this);
-        look = b != null ? b.getBoolean("look") : "look".equals(getIntent().getStringExtra("open"));
+        page = b != null ? b.getInt("page") : Math.max(0, List.of("", "look", "apps").indexOf(String.valueOf(getIntent().getStringExtra("open"))));
         String open = b == null ? getIntent().getStringExtra("open") : null;
         new Thread(() -> {
             if (Apps.all.isEmpty()) Apps.load(getApplicationContext());
@@ -66,24 +66,25 @@ public class SettingsActivity extends Activity {
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(s.dp(28), s.dp(24), s.dp(28), s.dp(40));
         view.addView(col);
-        LinearLayout page = new LinearLayout(this);
-        page.setOrientation(LinearLayout.VERTICAL);
-        page.setBackgroundColor(s.bg);
-        page.setOnApplyWindowInsetsListener((v, w) -> {
+        LinearLayout frame = new LinearLayout(this);
+        frame.setOrientation(LinearLayout.VERTICAL);
+        frame.setBackgroundColor(s.bg);
+        frame.setOnApplyWindowInsetsListener((v, w) -> {
             Insets i = w.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
             v.setPadding(i.left, i.top, i.right, 0);
             col.setPadding(s.dp(28), s.dp(24), s.dp(28), i.bottom + s.dp(40));
             return WindowInsets.CONSUMED;
         });
-        if (look) {
-            page.addView(sample());
+        if (page == 1) {
+            frame.addView(sample());
             View rule = new View(this);
             rule.setBackgroundColor(s.fg & 0xFFFFFF | 0x33000000);
-            page.addView(rule, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, s.dp(1)));
+            frame.addView(rule, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, s.dp(1)));
             lookRows();
-        } else rows();
-        page.addView(view, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-        setContentView(page);
+        } else if (page == 2) slotRows();
+        else rows();
+        frame.addView(view, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        setContentView(frame);
         ScrollView now = view;
         now.post(() -> now.scrollTo(0, scroll));
     }
@@ -94,10 +95,11 @@ public class SettingsActivity extends Activity {
         if (!roles.isRoleHeld(RoleManager.ROLE_HOME)) row("Set as home app", "Off", () -> startActivity(new Intent(Settings.ACTION_HOME_SETTINGS)));
 
         head("Look");
-        row("Appearance", Palette.NAMES[p.num("palette", 0)], () -> turn(true));
+        row("Appearance", Palette.NAMES[p.num("palette", 0)], () -> turn(1));
         row("Wallpaper", "Choose", () -> startActivity(new Intent(this, WallpaperActivity.class)));
 
         head("Home screen");
+        row("Home apps", p.home(0).size() + p.home(1).size() + " of " + 2 * Slots.MAX, () -> turn(2));
         flip("Clock", "clock", true);
         flip("Date", "date", true);
         flip("Today's one thing", "notes", true);
@@ -178,6 +180,52 @@ public class SettingsActivity extends Activity {
             .setPositiveButton("Reset", (d, w) -> { p.reset(Ui.LOOK); draw(); }).setNegativeButton("Cancel", null).show());
     }
 
+    private void slotRows() {
+        col.addView(s.text("Home apps", 32, s.fg));
+        TextView about = s.text("Tap a slot to choose its app. Picking an app that is already on home swaps the two.", 14, s.dim);
+        about.setPadding(0, s.dp(8), 0, 0);
+        col.addView(about);
+        for (int side = 0; side < 2; side++) {
+            head(side == 0 ? "Left side" : "Right side");
+            List<String> keys = p.home(side);
+            for (int i = 0; i < Slots.MAX; i++) {
+                int where = side, at = i;
+                String label = i < keys.size() ? Apps.label(p, keys.get(i)) : "Choose";
+                row(String.valueOf(i + 1), label.isEmpty() ? "Not installed" : label, () -> slot(where, at));
+            }
+        }
+    }
+
+    private void slot(int side, int at) {
+        List<String> left = p.home(0), right = p.home(1), keys = side == 0 ? left : right;
+        List<Apps.App> apps = new ArrayList<>();
+        for (Apps.App a : Apps.all) if (!p.has("hidden", a.key)) apps.add(a);
+        String[] names = new String[apps.size()];
+        int now = -1;
+        for (int i = 0; i < names.length; i++) {
+            String key = apps.get(i).key;
+            names[i] = apps.get(i).label + (left.contains(key) || right.contains(key) ? "  (on home)" : "");
+            if (at < keys.size() && key.equals(keys.get(at))) now = i;
+        }
+        AlertDialog.Builder b = s.dialog((side == 0 ? "Left " : "Right ") + (at + 1)).setSingleChoiceItems(names, now, (d, i) -> {
+            Slots.put(left, right, side, at, apps.get(i).key);
+            keep(left, right);
+            d.dismiss();
+        }).setNegativeButton("Cancel", null);
+        if (at < keys.size()) b.setNeutralButton("Remove", (d, w) -> {
+            keys.remove(at);
+            keep(left, right);
+        });
+        b.show();
+    }
+
+    private void keep(List<String> left, List<String> right) {
+        for (List<String> l : List.of(left, right)) for (String key : l) p.put("lbl_" + key, Apps.label(p, key));
+        p.home(0, left);
+        p.home(1, right);
+        draw();
+    }
+
     private View sample() {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -196,8 +244,8 @@ public class SettingsActivity extends Activity {
         return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
     }
 
-    private void turn(boolean on) {
-        look = on;
+    private void turn(int to) {
+        page = to;
         scroll = 0;
         view = null;
         draw();
@@ -205,11 +253,11 @@ public class SettingsActivity extends Activity {
 
     @Override protected void onSaveInstanceState(Bundle b) {
         super.onSaveInstanceState(b);
-        b.putBoolean("look", look);
+        b.putInt("page", page);
     }
 
     @Override public void onBackPressed() {
-        if (look) turn(false); else super.onBackPressed();
+        if (page != 0) turn(0); else super.onBackPressed();
     }
 
     private void font(String title, String key, int def) {

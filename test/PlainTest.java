@@ -52,6 +52,21 @@ public class PlainTest {
         eq(0xFFFFB000, Palette.parse("#ffb000"), "hex");
         eq(0xFFAABBCC, Palette.parse("abc"), "short hex");
         eq(0, Palette.parse("orange"), "not a colour");
+        java.util.List<String> l = new java.util.ArrayList<>(java.util.List.of("a", "b")), r = new java.util.ArrayList<>(java.util.List.of("c"));
+        Slots.put(l, r, 0, 0, "x");
+        eq("[x, b][c]", "" + l + r, "replace slot");
+        Slots.put(l, r, 0, 1, "c");
+        eq("[x, c][b]", "" + l + r, "swap sides");
+        Slots.put(l, r, 0, 0, "c");
+        eq("[c, x][b]", "" + l + r, "swap in one side");
+        Slots.put(l, r, 0, 0, "c");
+        eq("[c, x][b]", "" + l + r, "same slot");
+        Slots.put(l, r, 1, 6, "c");
+        eq("[x][b, c]", "" + l + r, "move to empty slot");
+        Slots.put(l, r, 1, 7, "b");
+        eq("[x][c, b]", "" + l + r, "move within side");
+        Slots.put(l, r, 0, 5, "new");
+        eq("[x, new][c, b]", "" + l + r, "fill empty slot");
         System.out.println(bad == 0 ? "all tests passed" : bad + " failed");
         System.exit(bad == 0 ? 0 : 1);
     }

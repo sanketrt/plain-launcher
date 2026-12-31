@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Set;
 
 final class Prefs {
-    static final int MAX_HOME = 8;
+    static final int MAX_HOME = Slots.MAX;
     static int rev;
     final SharedPreferences sp;
 

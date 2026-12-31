@@ -360,6 +360,7 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
         if (drawer.getVisibility() != View.VISIBLE) return;
         keyboard(false);
         drawer.setVisibility(View.GONE);
+        home.setVisibility(View.VISIBLE);
         search.setText("");
     }
 
@@ -371,6 +372,7 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
             hint.setVisibility(View.GONE);
         }
         filter(false);
+        home.setVisibility(View.INVISIBLE);
         drawer.setVisibility(View.VISIBLE);
         Effects.open(drawer, p.num("motion", 0));
         if (p.on("keyboard", true)) keyboard(true);
@@ -397,24 +399,16 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
     @Override public void hold() {
         home.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         String focus = p.focusLeft() > 0 ? "Focus session" : "Start focus session";
-        s.dialog("Plain").setItems(new String[]{"Add app to home", "Add app to right side", "Wallpaper", "Appearance", focus, "Settings"}, (d, i) -> {
-            if (i < 2) addToHome(i);
-            else if (i == 2) startActivity(new Intent(this, WallpaperActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            else if (i == 4) focusMenu();
-            else settings(i == 3 ? "look" : null);
+        s.dialog("Plain").setItems(new String[]{"Choose home apps", "Wallpaper", "Appearance", focus, "Settings"}, (d, i) -> {
+            if (i == 0) settings("apps");
+            else if (i == 1) startActivity(new Intent(this, WallpaperActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            else if (i == 3) focusMenu();
+            else settings(i == 2 ? "look" : null);
         }).show();
     }
 
     private void settings(String page) {
         startActivity(new Intent(this, SettingsActivity.class).putExtra("open", page).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
-    }
-
-    private void addToHome(int side) {
-        List<String> on = p.home(0);
-        on.addAll(p.home(1));
-        List<Apps.App> free = new ArrayList<>();
-        for (Apps.App a : Apps.all) if (!on.contains(a.key) && !p.has("hidden", a.key)) free.add(a);
-        s.dialog(side == 0 ? "Add app to home" : "Add app to right side").setItems(free.stream().map(a -> a.label).toArray(String[]::new), (d, i) -> addHome(side, free.get(i).key)).show();
     }
 
     private void addHome(int side, String key) {

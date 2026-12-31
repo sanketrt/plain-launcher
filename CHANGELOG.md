@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Choose the app for each of the 16 home slots on one page
+- Hide the home screen while the app list is open, so its text no longer shows through
 
 ## 1.2.0 - 2026-12-31
 - New Appearance page with a live preview
