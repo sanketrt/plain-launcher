@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Show the version at the bottom of settings
 
 ## 1.0.0 - 2026-12-31
 - Text-only home screen with up to 8 apps, clock, date and one thing for today

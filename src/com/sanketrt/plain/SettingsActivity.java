@@ -113,6 +113,18 @@ public class SettingsActivity extends Activity {
 
         head("Apps");
         row("Hidden apps", count("hidden"), () -> choose("Hidden apps", "hidden"));
+
+        TextView version = s.text("Version " + version(), 14, s.dim);
+        version.setPadding(0, s.dp(32), 0, 0);
+        col.addView(version);
+    }
+
+    private String version() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return "unknown";
+        }
     }
 
     private String state(boolean on) { return on ? "On" : "Off"; }
