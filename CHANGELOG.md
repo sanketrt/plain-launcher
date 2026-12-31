@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## 1.0.1 - 2026-12-31
 - Show the version at the bottom of settings
 
 ## 1.0.0 - 2026-12-31
