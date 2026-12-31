@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="lock_about">Turns the screen off when you double tap the home screen. It cannot read your screen or what you type.</string>
     <color name="icon_bg">#000000</color>
     <style name="Home" parent="@android:style/Theme.DeviceDefault.NoActionBar">
         <item name="android:windowShowWallpaper">true</item>

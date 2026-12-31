@@ -12,7 +12,6 @@ final class SwipeLayout extends FrameLayout {
         void down();
         void left();
         void right();
-        void doubleTap();
         void hold();
     }
 
@@ -37,10 +36,6 @@ final class SwipeLayout extends FrameLayout {
                     if (Math.abs(vx) < min || Math.abs(dx) < slop) return false;
                     if (dx < 0) l.left(); else l.right();
                 }
-                return true;
-            }
-            @Override public boolean onDoubleTap(MotionEvent e) {
-                if (empty) l.doubleTap();
                 return true;
             }
             @Override public void onLongPress(MotionEvent e) { if (empty) l.hold(); }

@@ -33,5 +33,4 @@ The key is in `~/.config/plain-launcher`, outside this repo. Back it up: updates
 | `Apps`, `Match` | App list and search ranking |
 | `Prefs` | Saved settings |
 | `Usage`, `Tally` | Screen time |
-| `LockService` | Double tap to lock |
 | `Ui`, `SwipeLayout` | Styling and gestures |

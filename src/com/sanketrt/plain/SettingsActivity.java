@@ -91,11 +91,6 @@ public class SettingsActivity extends Activity {
         head("Gestures");
         gesture("Swipe left", "left", "Camera");
         gesture("Swipe right", "right", "Phone");
-        row("Double tap to lock", state(LockService.live != null), () -> {
-            if (LockService.live != null) { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); return; }
-            s.dialog("Double tap to lock").setMessage("Android only allows this through an accessibility service. Plain uses it to turn the screen off and open notifications. It cannot read your screen.\n\nSome banking apps refuse to run while a sideloaded app has this on. If that happens, turn it off.")
-                .setPositiveButton("Continue", (d, w) -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))).setNegativeButton("Cancel", null).show();
-        });
 
         head("Focus");
         row("Distracting apps", count("distracting"), () -> choose("Distracting apps", "distracting"));

@@ -373,7 +373,6 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
 
     @SuppressWarnings({"WrongConstant", "PrivateApi"})
     @Override public void down() {
-        if (LockService.shade()) return;
         try {
             Class.forName("android.app.StatusBarManager").getMethod("expandNotificationsPanel").invoke(getSystemService("statusbar"));
         } catch (ReflectiveOperationException e) {
@@ -389,8 +388,6 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
         if (key.isEmpty()) open(fallback);
         else if (!key.equals("none")) launch(key);
     }
-
-    @Override public void doubleTap() { LockService.lock(); }
 
     @Override public void hold() {
         home.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
