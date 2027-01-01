@@ -2,6 +2,7 @@ package com.sanketrt.plain;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.admin.DevicePolicyManager;
 import android.app.role.RoleManager;
 import android.content.Intent;
 import android.graphics.Insets;
@@ -113,6 +114,23 @@ public class SettingsActivity extends Activity {
         head("Gestures");
         gesture("Swipe left", "left", "Camera");
         gesture("Swipe right", "right", "Phone");
+        boolean locks = LockAdmin.on(this);
+        row("Double tap to lock", state(locks), () -> {
+            if (locks) {
+                LockAdmin.off(this);
+                col.postDelayed(this::draw, 400);
+                return;
+            }
+            s.dialog("Double tap to lock").setMessage("Android will ask you to make Plain a device admin. Plain only uses it to lock the screen.\n\nAfter locking this way, Android asks for your PIN, pattern or password instead of your fingerprint or face.\n\nTurn this off before uninstalling Plain.")
+                .setPositiveButton("Continue", (d, w) -> {
+                    try {
+                        startActivityForResult(new Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, LockAdmin.name(this)).putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, getString(getResources().getIdentifier("lock_about", "string", getPackageName()))), 2);
+                    } catch (RuntimeException e) {
+                        toast("This phone doesn't allow it");
+                    }
+                }).setNegativeButton("Cancel", null).show();
+        });
+        row("Unlock methods", "Phone settings", () -> startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS)));
 
         head("Focus");
         row("Distracting apps", count("distracting"), () -> choose("Distracting apps", "distracting"));
@@ -309,7 +327,7 @@ public class SettingsActivity extends Activity {
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
-        if (result != RESULT_OK || data == null || data.getData() == null) return;
+        if (code != 1 || result != RESULT_OK || data == null || data.getData() == null) return;
         File tmp = new File(getFilesDir(), "font.new");
         new Thread(() -> {
             boolean ok = false;

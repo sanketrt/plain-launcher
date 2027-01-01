@@ -4,6 +4,22 @@ A clean, text-only Android launcher. Type to open apps. No ads and no internet p
 
 Works on any phone with Android 12 or newer.
 
+## Screenshots
+
+On a phone, with the dots clock, Forest palette, gradient text and the Moon wallpaper:
+
+<img src="docs/phone.png" width="240" alt="Home screen with a dot matrix clock, date, a note and 16 apps in two columns">
+
+Some other looks. These are previews drawn with the app's own wallpapers and colours, not screenshots, so fonts and spacing differ slightly on a phone.
+
+| Stacked clock, glow | Time in words, Paper | Analogue, Ridges | Day progress, Stars | Search |
+|---|---|---|---|---|
+| <img src="docs/stacked.png" width="180" alt="Hours over minutes in amber on a dark orange glow"> | <img src="docs/words.png" width="180" alt="The time written as twenty to ten on a cream background"> | <img src="docs/analogue.png" width="180" alt="Thin analogue clock over layered blue hills"> | <img src="docs/progress.png" width="180" alt="Monospace clock with a progress bar over stars"> | <img src="docs/search.png" width="180" alt="Typing ma lists Mail, Maps, Magnifier, Gmail and Messages"> |
+
+The 12 built-in wallpapers:
+
+![Graphite, Midnight, Dusk, Ember, Moss, Moon, Eclipse, Stars, Ridges, Dunes, Contours and Waves](docs/wallpapers.png)
+
 ## Install
 
 Download the APK from the [latest release](https://github.com/sanketrt/plain-launcher/releases/latest), open it on your phone, then choose Plain as your home app. To update, install the newer APK over the old one.
@@ -39,6 +55,7 @@ The key is in `~/.config/plain-launcher`, outside this repo. Back it up: updates
 | `Prefs` | Saved settings |
 | `WallpaperActivity`, `Art` | Wallpaper picker and built-in designs |
 | `ClockStyles`, `ClockText` | Clock styles and date formats |
+| `LockAdmin` | Double tap to lock |
 | `Palette`, `Effects` | Colours, text effects and motion |
 | `Usage`, `Tally` | Screen time |
 | `Ui`, `SwipeLayout` | Styling and gestures |

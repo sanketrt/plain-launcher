@@ -424,6 +424,8 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
         else if (!key.equals("none")) launch(key);
     }
 
+    @Override public void doubleTap() { if (!editing) LockAdmin.lock(this); }
+
     @Override public void hold() {
         home.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         edit(!editing);

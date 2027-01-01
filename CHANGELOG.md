@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Add double tap to lock, off by default. Android asks for your PIN afterwards
+- Add a shortcut to the phone's unlock settings
 
 ## 1.4.0 - 2027-01-01
 - Hold an empty spot to edit the home screen in place: tap + Add, type a name and it is added

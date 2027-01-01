@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="lock_about">Lets Plain lock the screen when you double tap the home screen. It is used for nothing else.</string>
     <color name="icon_bg">#000000</color>
     <style name="Home" parent="@android:style/Theme.DeviceDefault.NoActionBar">
         <item name="android:windowShowWallpaper">true</item>
