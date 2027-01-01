@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## 1.4.0 - 2027-01-01
 - Hold an empty spot to edit the home screen in place: tap + Add, type a name and it is added
 - Tap an app while editing to change it, or × to remove it
 - Wallpaper, appearance, focus and settings are now in a row at the bottom while editing
