@@ -32,6 +32,7 @@ import android.widget.AbsListView;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
@@ -56,7 +57,9 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
     private List<Apps.App> shown = List.of();
     private Tally usage;
     private Runnable tick;
-    private boolean leaving;
+    private boolean leaving, editing;
+    private int[] target;
+    private View bar;
 
     private final BroadcastReceiver clock = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { refresh(); }
@@ -102,6 +105,7 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
     @Override protected void onStop() {
         unregisterReceiver(clock);
         closeAll();
+        if (editing) edit(false);
         super.onStop();
     }
 
@@ -117,9 +121,14 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         closeAll();
+        if (editing) edit(false);
     }
 
-    @Override public void onBackPressed() { closeAll(); }
+    @Override public void onBackPressed() {
+        boolean over = drawer.getVisibility() == View.VISIBLE || pause.getVisibility() == View.VISIBLE;
+        closeAll();
+        if (!over && editing) edit(false);
+    }
 
     private void reload() {
         if (worker.isShutdown()) return;
@@ -144,6 +153,8 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
 
     private void build() {
         rev = Prefs.rev;
+        editing = false;
+        target = null;
         if (s != null) s.dismiss();
         stopPause();
         s = new Ui(this, p);
@@ -212,6 +223,8 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
         hint = s.text("Swipe up for apps. Hold for options.", 14, s.dim);
         hint.setVisibility(p.on("learned", false) ? View.GONE : View.VISIBLE);
         col.addView(hint, wrap());
+        bar = buildBar();
+        col.addView(bar, wrap());
         return col;
     }
 
@@ -222,12 +235,15 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
     private void fillHome() {
         homeApps.removeAllViews();
         int vertical = new int[]{Gravity.TOP, Gravity.CENTER_VERTICAL, Gravity.BOTTOM}[p.num("place", 1)];
-        boolean two = !p.home(1).isEmpty();
+        boolean two = editing || !p.home(1).isEmpty();
         for (int side = 0; side < (two ? 2 : 1); side++) {
             LinearLayout col = column();
             col.setGravity(vertical | (!two ? s.align() : side == 0 ? Gravity.START : Gravity.END));
             if (two) col.setPadding(side == 0 ? 0 : s.dp(8), 0, side == 0 ? s.dp(8) : 0, 0);
-            for (String key : p.home(side)) {
+            if (editing) {
+                col.setGravity(vertical | Gravity.START);
+                editColumn(col, side);
+            } else for (String key : p.home(side)) {
                 String label = Apps.label(p, key);
                 if (label.isEmpty() || !Apps.all.isEmpty() && Apps.find(key) == null) continue;
                 TextView t = s.decorate(s.line(s.cased(label), two ? 22 : 26, s.fg));
@@ -288,7 +304,7 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
         list.setAdapter(rows);
         list.setOnItemClickListener((l, v, i, id) -> pick(i));
         list.setOnItemLongClickListener((l, v, i, id) -> {
-            if (i < shown.size()) appMenu(shown.get(i).key, false);
+            if (target == null && i < shown.size()) appMenu(shown.get(i).key, false);
             return true;
         });
         list.setOnScrollListener(new AbsListView.OnScrollListener() {
@@ -317,11 +333,11 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
             TextView t = s.line("", 22, s.fg);
             t.setPadding(s.dp(28), s.dp(11), s.dp(28), s.dp(11));
             t.setGravity(s.align());
-            if (i >= shown.size()) t.setText("Search the web for “" + query() + "”");
+            if (i >= shown.size()) t.setText(target != null ? "No app found" : "Search the web for “" + query() + "”");
             else {
                 Apps.App a = shown.get(i);
                 t.setText(s.cased(a.label));
-                if (p.focusLeft() > 0 && p.has("distracting", a.key)) t.setTextColor(s.dim);
+                if (target != null ? p.home(0).contains(a.key) || p.home(1).contains(a.key) : p.focusLeft() > 0 && p.has("distracting", a.key)) t.setTextColor(s.dim);
             }
             return t;
         }
@@ -335,7 +351,7 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
         shown = Apps.search(p, q);
         rows.notifyDataSetChanged();
         list.setSelection(0);
-        if (!typed || leaving || q.isEmpty() || !p.on("auto", true) || drawer.getVisibility() != View.VISIBLE) return;
+        if (!typed || leaving || target != null || q.isEmpty() || !p.on("auto", true) || drawer.getVisibility() != View.VISIBLE) return;
         int strong = 0;
         for (Apps.App a : shown) if (Match.score(a.label, q) >= Match.STRONG) strong++;
         if (strong == 1) pick(0);
@@ -343,6 +359,10 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
 
     private void pick(int i) {
         String q = query();
+        if (target != null) {
+            if (i < shown.size()) place(shown.get(i).key);
+            return;
+        }
         if (i < shown.size()) launch(shown.get(i).key);
         else if (!q.isEmpty()) open(new Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, q));
     }
@@ -361,21 +381,28 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
         keyboard(false);
         drawer.setVisibility(View.GONE);
         home.setVisibility(View.VISIBLE);
+        target = null;
+        search.setHint("Search");
         search.setText("");
     }
 
     @Override public void up() {
-        leaving = false;
+        if (editing) edit(false);
         if (!p.on("learned", false)) {
             p.put("learned", true);
             rev = Prefs.rev;
             hint.setVisibility(View.GONE);
         }
+        showDrawer(p.on("keyboard", true));
+    }
+
+    private void showDrawer(boolean type) {
+        leaving = false;
         filter(false);
         home.setVisibility(View.INVISIBLE);
         drawer.setVisibility(View.VISIBLE);
         Effects.open(drawer, p.num("motion", 0));
-        if (p.on("keyboard", true)) keyboard(true);
+        if (type) keyboard(true);
     }
 
     @SuppressWarnings({"WrongConstant", "PrivateApi"})
@@ -391,6 +418,7 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
     @Override public void right() { swipe("right", new Intent(Intent.ACTION_DIAL)); }
 
     private void swipe(String side, Intent fallback) {
+        if (editing) return;
         String key = p.str(side);
         if (key.isEmpty()) open(fallback);
         else if (!key.equals("none")) launch(key);
@@ -398,13 +426,73 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
 
     @Override public void hold() {
         home.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-        String focus = p.focusLeft() > 0 ? "Focus session" : "Start focus session";
-        s.dialog("Plain").setItems(new String[]{"Choose home apps", "Wallpaper", "Appearance", focus, "Settings"}, (d, i) -> {
-            if (i == 0) settings("apps");
-            else if (i == 1) startActivity(new Intent(this, WallpaperActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            else if (i == 3) focusMenu();
-            else settings(i == 2 ? "look" : null);
-        }).show();
+        edit(!editing);
+    }
+
+    private void edit(boolean on) {
+        editing = on;
+        bar.setVisibility(on ? View.VISIBLE : View.GONE);
+        note.setVisibility(!on && p.on("notes", true) ? View.VISIBLE : View.GONE);
+        hint.setVisibility(on || p.on("learned", false) ? View.GONE : View.VISIBLE);
+        fillHome();
+    }
+
+    private View buildBar() {
+        LinearLayout row = new LinearLayout(this);
+        String[] names = {"Done", "Wallpaper", "Appearance", "Focus", "Settings"};
+        Runnable[] acts = {() -> edit(false), () -> startActivity(new Intent(this, WallpaperActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)),
+            () -> settings("look"), this::focusMenu, () -> settings(null)};
+        for (int i = 0; i < names.length; i++) {
+            Runnable act = acts[i];
+            TextView t = s.line(names[i], 15, i == 0 ? s.accent : s.fg);
+            t.setPadding(0, s.dp(14), s.dp(18), s.dp(14));
+            t.setOnClickListener(v -> act.run());
+            row.addView(t, wrap());
+        }
+        HorizontalScrollView scroll = new HorizontalScrollView(this);
+        scroll.setHorizontalScrollBarEnabled(false);
+        scroll.addView(row);
+        scroll.setVisibility(View.GONE);
+        return scroll;
+    }
+
+    private void editColumn(LinearLayout col, int side) {
+        List<String> keys = p.home(side);
+        for (int i = 0; i < keys.size(); i++) {
+            int at = i;
+            String key = keys.get(i), label = Apps.label(p, key);
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            TextView name = s.line(label.isEmpty() ? "Not installed" : s.cased(label), 20, s.fg), drop = s.line("×", 22, s.dim);
+            name.setPadding(0, s.dp(8), 0, s.dp(8));
+            name.setOnClickListener(v -> choose(side, at));
+            name.setOnLongClickListener(v -> { appMenu(key, true); return true; });
+            drop.setPadding(s.dp(12), s.dp(6), s.dp(12), s.dp(6));
+            drop.setContentDescription("Remove " + label);
+            drop.setOnClickListener(v -> { keys.remove(at); saveHome(side, keys); });
+            row.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            row.addView(drop, wrap());
+            col.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        if (keys.size() >= Slots.MAX) return;
+        TextView add = s.line("+ Add", 20, s.accent);
+        add.setPadding(0, s.dp(8), s.dp(24), s.dp(8));
+        add.setOnClickListener(v -> choose(side, keys.size()));
+        col.addView(add, wrap());
+    }
+
+    private void choose(int side, int at) {
+        target = new int[]{side, at};
+        search.setHint("Choose an app");
+        showDrawer(true);
+    }
+
+    private void place(String key) {
+        List<String> left = p.home(0), right = p.home(1);
+        Slots.put(left, right, target[0], target[1], key);
+        closeAll();
+        p.home(0, left);
+        saveHome(1, right);
     }
 
     private void settings(String page) {
@@ -426,6 +514,7 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
     private void saveHome(int side, List<String> keys) {
         p.home(side, keys);
         rev = Prefs.rev;
+        fillHome();
         reload();
     }
 
@@ -450,6 +539,7 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
         int side = p.home(1).contains(key) ? 1 : 0;
         List<String> keys = p.home(side);
         int at = keys.indexOf(key);
+        if (onHome && at >= 0) { names.add("Change app"); acts.add(() -> choose(side, at)); }
         if (onHome && at > 0) { names.add("Move up"); acts.add(() -> { java.util.Collections.swap(keys, at, at - 1); saveHome(side, keys); }); }
         if (onHome && at >= 0 && at < keys.size() - 1) { names.add("Move down"); acts.add(() -> { java.util.Collections.swap(keys, at, at + 1); saveHome(side, keys); }); }
         if (at >= 0) {
