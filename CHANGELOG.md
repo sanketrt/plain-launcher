@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## 1.5.0 - 2027-01-01
 - Add double tap to lock, off by default. Android asks for your PIN afterwards
 - Add a shortcut to the phone's unlock settings
 
