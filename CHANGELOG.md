@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## 1.5.1 - 2027-01-02
 - Swiping up opens the app list while your finger is still moving, and slow swipes work too
 - Much less work on every letter typed, so results keep up with fast typing
 - From two letters, an app opens as soon as it is the only one with a word starting with them
