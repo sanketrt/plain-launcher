@@ -13,13 +13,33 @@ import android.provider.MediaStore;
 import java.text.Collator;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 final class Apps {
     static final class App {
         String key, label, pkg;
+        Match.Name name;
+        int score, opens;
+
+        App(String key, String label) {
+            this.key = key;
+            this.label = label;
+            pkg = pkg(key);
+            name = new Match.Name(label);
+        }
     }
 
     static volatile List<App> all = List.of();
+
+    static void remembered(Prefs p) {
+        if (!all.isEmpty()) return;
+        List<App> out = new ArrayList<>();
+        for (String s : p.str("apps").split("\n")) {
+            int at = s.indexOf('\t');
+            if (at > 0) out.add(new App(s.substring(0, at), s.substring(at + 1)));
+        }
+        all = out;
+    }
 
     static List<App> load(Context c) {
         LauncherApps la = c.getSystemService(LauncherApps.class);
@@ -29,12 +49,9 @@ final class Apps {
         for (UserHandle u : la.getProfiles()) {
             long serial = um.getSerialNumberForUser(u);
             for (LauncherActivityInfo i : la.getActivityList(null, u)) {
-                App a = new App();
-                a.key = i.getComponentName().flattenToString() + "|" + serial;
-                a.pkg = i.getComponentName().getPackageName();
-                String custom = p.str("name_" + a.key);
-                a.label = custom.isEmpty() ? c.getPackageManager().getUserBadgedLabel(i.getLabel(), u).toString() : custom;
-                out.add(a);
+                String key = i.getComponentName().flattenToString() + "|" + serial;
+                String custom = p.str("name_" + key);
+                out.add(new App(key, custom.isEmpty() ? c.getPackageManager().getUserBadgedLabel(i.getLabel(), u).toString() : custom));
             }
         }
         Collator col = Collator.getInstance();
@@ -42,6 +59,9 @@ final class Apps {
         List<String> home = p.home(0);
         home.addAll(p.home(1));
         for (App a : out) if (home.contains(a.key)) p.sp.edit().putString("lbl_" + a.key, a.label).apply();
+        StringBuilder b = new StringBuilder();
+        for (App a : out) b.append(a.key).append('\t').append(a.label.replace('\n', ' ')).append('\n');
+        if (!b.toString().equals(p.str("apps"))) p.sp.edit().putString("apps", b.toString()).apply();
         return all = out;
     }
 
@@ -63,11 +83,14 @@ final class Apps {
 
     static List<App> search(Prefs p, String q) {
         List<App> out = new ArrayList<>();
-        for (App a : all) if (!p.has("hidden", a.key) && Match.score(a.label, q) > 0) out.add(a);
-        if (!q.trim().isEmpty()) out.sort((x, y) -> {
-            int d = Match.score(y.label, q) - Match.score(x.label, q);
-            return d != 0 ? d : p.num("n_" + y.key, 0) - p.num("n_" + x.key, 0);
-        });
+        Match.Name n = new Match.Name(q);
+        Set<String> hidden = p.sp.getStringSet("hidden", Set.of());
+        for (App a : all) {
+            if (hidden.contains(a.key) || (a.score = Match.score(a.name, n)) == 0) continue;
+            a.opens = p.num("n_" + a.key, 0);
+            out.add(a);
+        }
+        if (!n.full.isEmpty()) out.sort((x, y) -> x.score != y.score ? y.score - x.score : y.opens - x.opens);
         return out;
     }
 

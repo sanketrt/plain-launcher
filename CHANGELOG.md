@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- Swiping up opens the app list while your finger is still moving, and slow swipes work too
+- Much less work on every letter typed, so results keep up with fast typing
+- From two letters, an app opens as soon as it is the only one with a word starting with them
+- The app list is ready straight away after a restart
 
 ## 1.5.0 - 2027-01-01
 - Add double tap to lock, off by default. Android asks for your PIN afterwards

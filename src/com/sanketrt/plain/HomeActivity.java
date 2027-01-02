@@ -77,6 +77,7 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
         super.onCreate(b);
         p = new Prefs(this);
         getSystemService(LauncherApps.class).registerCallback(changes, ui);
+        Apps.remembered(p);
         build();
         reload();
         RoleManager roles = getSystemService(RoleManager.class);
@@ -170,7 +171,7 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
         pause.setGravity(Gravity.CENTER);
         pause.setBackgroundColor(s.bg);
         pause.setClickable(true);
-        drawer.setVisibility(View.GONE);
+        drawer.setVisibility(View.INVISIBLE);
         pause.setVisibility(View.GONE);
         root.addView(home);
         root.addView(drawer);
@@ -330,9 +331,12 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
         @Override public Object getItem(int i) { return i; }
         @Override public long getItemId(int i) { return i; }
         @Override public View getView(int i, View old, ViewGroup parent) {
-            TextView t = s.line("", 22, s.fg);
-            t.setPadding(s.dp(28), s.dp(11), s.dp(28), s.dp(11));
-            t.setGravity(s.align());
+            TextView t = (TextView) old;
+            if (t == null) {
+                t = s.line("", 22, s.fg);
+                t.setPadding(s.dp(28), s.dp(11), s.dp(28), s.dp(11));
+                t.setGravity(s.align());
+            } else t.setTextColor(s.fg);
             if (i >= shown.size()) t.setText(target != null ? "No app found" : "Search the web for “" + query() + "”");
             else {
                 Apps.App a = shown.get(i);
@@ -352,9 +356,10 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
         rows.notifyDataSetChanged();
         list.setSelection(0);
         if (!typed || leaving || target != null || q.isEmpty() || !p.on("auto", true) || drawer.getVisibility() != View.VISIBLE) return;
-        int strong = 0;
-        for (Apps.App a : shown) if (Match.score(a.label, q) >= Match.STRONG) strong++;
-        if (strong == 1) pick(0);
+        int[] scores = new int[shown.size()];
+        for (int i = 0; i < scores.length; i++) scores[i] = shown.get(i).score;
+        int only = Match.only(scores, q.length());
+        if (only >= 0) pick(only);
     }
 
     private void pick(int i) {
@@ -379,7 +384,7 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
         stopPause();
         if (drawer.getVisibility() != View.VISIBLE) return;
         keyboard(false);
-        drawer.setVisibility(View.GONE);
+        drawer.setVisibility(View.INVISIBLE);
         home.setVisibility(View.VISIBLE);
         target = null;
         search.setHint("Search");
@@ -401,8 +406,8 @@ public class HomeActivity extends Activity implements SwipeLayout.Listener {
         filter(false);
         home.setVisibility(View.INVISIBLE);
         drawer.setVisibility(View.VISIBLE);
-        Effects.open(drawer, p.num("motion", 0));
         if (type) keyboard(true);
+        Effects.open(drawer, p.num("motion", 0));
     }
 
     @SuppressWarnings({"WrongConstant", "PrivateApi"})

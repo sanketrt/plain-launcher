@@ -18,6 +18,12 @@ public class PlainTest {
         eq(0, Match.score("•", "ab"), "symbol-only label");
         beats("Camera", "Calculator", "cam");
         beats("Clock", "Flipkart Clock", "clock");
+        eq(0, Match.only(new int[]{800, 100}, 1), "one strong match opens");
+        eq(0, Match.only(new int[]{800, 300, 300}, 2), "one word match opens");
+        eq(-1, Match.only(new int[]{800, 300}, 1), "one letter waits");
+        eq(-1, Match.only(new int[]{800, 600}, 3), "two word matches wait");
+        eq(-1, Match.only(new int[]{300, 300}, 3), "two weak matches wait");
+        eq(-1, Match.only(new int[]{100}, 3), "fuzzy waits");
         Tally t = new Tally();
         t.resumed("a", "A1", 0);
         t.resumed("a", "A2", 1000);
